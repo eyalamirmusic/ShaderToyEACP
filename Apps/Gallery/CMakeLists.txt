@@ -2,6 +2,7 @@ add_executable(Gallery
         Browser.cpp
         CodeWindow.cpp
         Corpus.cpp
+        Favorites.cpp
         Main.cpp
         Toolbar.cpp)
 
@@ -15,6 +16,17 @@ target_link_libraries(Gallery PRIVATE
         shadertoy-runtime
         ECode::Editor
         ECode::Syntax)
+
+# The favorites list, as the binary ships it. The gallery writes its own copy
+# under the user's application data and reads that from then on; this is what a
+# first run - or a run after somebody threw that file away - fills it from, so
+# there is no state a fresh machine has to be walked through by hand.
+find_package(ResEmbed REQUIRED)
+
+res_embed_add(Gallery
+        FILES Favorites.json
+        NAMESPACE GalleryResources
+        CATEGORY GalleryResources)
 
 # The whole corpus, converted at build time. This is the one target that takes
 # every shader rather than one, so a shader the transpiler is happy with but a

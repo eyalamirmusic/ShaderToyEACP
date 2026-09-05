@@ -36,8 +36,9 @@ private:
     eacp::Graphics::Font font {Look::labelFont()};
 };
 
-// The strip along the bottom: the code window, the shader's clock, and where in
-// the corpus the gallery is.
+// The strip along the bottom: the code window, the shader's clock, whether the
+// shader on screen is one somebody marked, and where in the corpus the gallery
+// is.
 class Toolbar final : public eacp::Graphics::View
 {
 public:
@@ -50,6 +51,7 @@ public:
 
     Button code {"Show Code"};
     Button restart {"Restart"};
+    Button favorite {"Favorite"};
 
 private:
     std::string status;

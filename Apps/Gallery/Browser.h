@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Corpus.h"
+#include "Favorites.h"
 #include "Look.h"
 
 #include <eacp/Graphics/Graphics.h>
@@ -8,7 +9,9 @@
 namespace Gallery
 {
 // The corpus by name, down the left of the window: type to narrow it, arrows to
-// walk what is left, click or Return to show one.
+// walk what is left, click or Return to show one. The star beside the count
+// narrows it the other way, to the shaders somebody marked - two filters over
+// one list, which is why the count above the rows reports both at once.
 //
 // It draws its rows rather than holding a view per entry. There are close to
 // two hundred of them and a filter changes which ones exist on every keystroke,
@@ -17,12 +20,18 @@ namespace Gallery
 class Browser final : public eacp::Graphics::View
 {
 public:
-    explicit Browser(const eacp::Vector<Entry>& entriesToShow);
+    Browser(const eacp::Vector<Entry>& entriesToShow,
+            const Favorites& favoritesToMark);
 
     // Points the list at the entry the gallery is showing and scrolls it into
     // view. Deliberately does not call onPicked: this is the gallery saying
     // where it went, which is the direction the callback does not run in.
     void setShown(int index);
+
+    // A mark was made or taken back somewhere else. The list is rebuilt rather
+    // than repainted, because a mark is one of the two things deciding which
+    // rows exist at all.
+    void marksChanged();
 
     void paint(eacp::Graphics::Context&) override;
     void mouseDown(const eacp::Graphics::MouseEvent&) override;
@@ -50,6 +59,14 @@ private:
     void scrollCursorIntoView();
 
     eacp::Graphics::Rect listArea() const;
+
+    // The star in the filter strip, which is a button drawn rather than a view:
+    // one control in a strip that already draws two other things. Clicking it
+    // is the only thing that sets the second filter, so both are private.
+    eacp::Graphics::Rect markToggleArea() const;
+
+    void setFavoritesOnly(bool value);
+
     int rowsOnScreen() const;
 
     // Which row of `matches` a point in the list is over, or -1 for none.
@@ -60,7 +77,16 @@ private:
 
     const eacp::Vector<Entry>& entries;
 
+    // Read on every row that is drawn rather than copied into the rows, so a
+    // mark made over the shader shows up here the moment the gallery repaints.
+    const Favorites& favorites;
+
     std::string filter;
+
+    // The other filter. Not part of `filter`, because one is text somebody
+    // types and the other is a state that survives clearing the text.
+    bool favoritesOnly = false;
+
     eacp::Vector<int> matches;
 
     // Both an index into the corpus: the row the gallery is drawing, and the

@@ -88,8 +88,9 @@ void Button::paint(Context& context)
 Toolbar::Toolbar()
 {
     code.latching();
+    favorite.latching();
 
-    addChildren({code, restart});
+    addChildren({code, restart, favorite});
 }
 
 void Toolbar::setStatus(std::string text)
@@ -106,6 +107,9 @@ void Toolbar::resized()
     bounds.removeFromLeft(buttonGap);
 
     restart.setBounds(bounds.removeFromLeft(buttonWidth));
+    bounds.removeFromLeft(buttonGap);
+
+    favorite.setBounds(bounds.removeFromLeft(buttonWidth));
 }
 
 void Toolbar::paint(Context& context)

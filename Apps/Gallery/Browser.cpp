@@ -33,10 +33,18 @@ std::string fitted(const std::string& name, float available, const Font& font)
 
     return cut + "...";
 }
+
+// The mark: on a row for a shader somebody marked, and on the toggle that keeps
+// only those. Every name is cut to the same width whether or not it is marked,
+// so marking the shader on screen moves nothing in the list underneath it.
+constexpr auto star = "\xe2\x98\x85";
+constexpr auto markWidth = 20.f;
 } // namespace
 
-Browser::Browser(const Vector<Entry>& entriesToShow)
+Browser::Browser(const Vector<Entry>& entriesToShow,
+                 const Favorites& favoritesToMark)
     : entries(entriesToShow)
+    , favorites(favoritesToMark)
 {
     setHandlesMouseEvents().setGrabsFocusOnMouseDown();
     rebuildMatches();
@@ -50,9 +58,15 @@ void Browser::rebuildMatches()
     matches.reserve(entries.size());
 
     for (auto index = 0; index < entries.size(); ++index)
-        if (needle.empty()
-            || lowered(entries[index].name).find(needle) != std::string::npos)
+    {
+        const auto& name = entries[index].name;
+
+        if (favoritesOnly && !favorites.contains(name))
+            continue;
+
+        if (needle.empty() || lowered(name).find(needle) != std::string::npos)
             matches.add(index);
+    }
 
     // The cursor follows the shown entry while the shown entry is still in the
     // list, and falls to the top when a filter has excluded it - which is what
@@ -67,6 +81,20 @@ void Browser::rebuildMatches()
     repaint();
 }
 
+void Browser::marksChanged()
+{
+    rebuildMatches();
+}
+
+void Browser::setFavoritesOnly(bool value)
+{
+    if (favoritesOnly == value)
+        return;
+
+    favoritesOnly = value;
+    rebuildMatches();
+}
+
 void Browser::setShown(int index)
 {
     shown = index;
@@ -79,6 +107,16 @@ void Browser::setShown(int index)
         }
 
     repaint();
+}
+
+// Out at the right of the strip and a fixed size, so it does not move when the
+// count beside it goes from three digits to one.
+Rect Browser::markToggleArea() const
+{
+    return getLocalBounds()
+        .fromTop(Look::filterHeight)
+        .fromRight(26.f, 6.f)
+        .inset(0.f, 6.f);
 }
 
 Rect Browser::listArea() const
@@ -130,6 +168,9 @@ int Browser::rowAt(Point point) const
 
 void Browser::mouseDown(const MouseEvent& event)
 {
+    if (markToggleArea().contains(event.pos))
+        return setFavoritesOnly(!favoritesOnly);
+
     const auto row = rowAt(event.pos);
 
     if (row < 0)
@@ -230,15 +271,27 @@ void Browser::paintFilter(Context& context, Rect area) const
 
     context.drawText(filter.empty() ? "filter" : filter, {24.f, baseline}, font);
 
-    // The two numbers the filter is for: how many names it left, out of how
-    // many there are.
+    const auto toggle = markToggleArea();
+
+    context.setColor(favoritesOnly ? Look::shownRow : Look::edge);
+    context.fillRoundedRect(toggle, 4.f);
+
+    context.setColor(favoritesOnly ? Look::accent : Look::dimText);
+
+    const auto starWidth = TextMetrics::measureWidth(star, font);
+
+    context.drawText(
+        star, {toggle.center().x - starWidth / 2.f, toggle.center().y + 4.f}, font);
+
+    // The two numbers both filters are for: how many names they left, out of
+    // how many there are.
     const auto count =
         std::to_string(matches.size()) + "/" + std::to_string(entries.size());
 
     const auto width = TextMetrics::measureWidth(count, font);
 
     context.setColor(Look::dimText);
-    context.drawText(count, {area.w - width - 10.f, baseline}, font);
+    context.drawText(count, {toggle.x - 8.f - width, baseline}, font);
 
     context.setColor(Look::edge);
     context.fillRect(area.fromBottom(1.f));
@@ -268,14 +321,22 @@ void Browser::paintRows(Context& context, Rect area) const
             context.fillRect(line);
         }
 
+        const auto baseline = line.y + line.h - 5.f;
+
         // The measured half reads second: those are shaders a scan says
         // converted and compiled, and nothing says the frame is right.
         context.setColor(entry.measured && matches[row] != shown ? Look::dimText
                                                                  : Look::text);
 
-        context.drawText(fitted(entry.name, line.w - 24.f, font),
-                         {line.x + 10.f, line.y + line.h - 5.f},
+        context.drawText(fitted(entry.name, line.w - 14.f - markWidth, font),
+                         {line.x + 10.f, baseline},
                          font);
+
+        if (!favorites.contains(entry.name))
+            continue;
+
+        context.setColor(Look::accent);
+        context.drawText(star, {line.x + line.w - markWidth, baseline}, font);
     }
 }
 

@@ -1,5 +1,6 @@
 #include "Browser.h"
 #include "CodeWindow.h"
+#include "Favorites.h"
 #include "Toolbar.h"
 
 #include <iostream>
@@ -22,6 +23,10 @@ using namespace Shadertoy;
 // front of. Show Code puts the shader's GLSL and the C++ it converted to side
 // by side in a window of their own, which is the comparison this whole project
 // is about and the one thing a table of counts cannot show.
+//
+// Favorite marks the one on screen, and the mark outlives the run: two hundred
+// shaders is more than anybody walks twice, and the handful worth coming back
+// to is a list the gallery has to keep rather than one somebody remembers.
 //
 // Being a target is the other half of what it does: a shader that converts but
 // does not compile breaks this build, which is the check no report can make.
@@ -96,7 +101,9 @@ void announceCorpus(const Vector<Entry>& entries)
               << " this repository holds and this build guarantees, " << measured
               << " a scan measured.\n"
               << "Arrows to walk them, space to restart, / to search by name.\n"
-              << "Show Code, or C, opens the shader beside the C++ it became."
+              << "Show Code, or C, opens the shader beside the C++ it became.\n"
+              << "Favorite, or F, marks one; the star by the count shows only\n"
+              << "those. The list is kept in " << Favorites::file().str()
               << std::endl;
 }
 
@@ -131,6 +138,12 @@ struct MyApp
             focusShader();
         };
 
+        toolbar.favorite.onClick = [this]
+        {
+            toggleFavorite();
+            focusShader();
+        };
+
         // The code window can be closed from its own title bar, which nothing
         // here is told about. The main window coming back to the front is the
         // moment that matters - it is when the buttons are next looked at.
@@ -142,6 +155,7 @@ struct MyApp
 
         window.setContentView(layout);
         announceCorpus(entries);
+        syncFavorite();
         announce();
         focusShader();
     }
@@ -160,6 +174,8 @@ struct MyApp
             focusBrowser();
         else if (code == Graphics::KeyCode::C)
             toggleCode();
+        else if (code == Graphics::KeyCode::F)
+            toggleFavorite();
     }
 
     // The new shader is built before the old one is let go, so the view is
@@ -180,7 +196,24 @@ struct MyApp
         if (codeWindow != nullptr)
             codeWindow->setShader(entries[index].name, entries[index].listing);
 
+        syncFavorite();
         announce();
+    }
+
+    // The mark belongs to the shader, so it is written the moment it is made
+    // rather than kept until something asks for it. The list redraws because
+    // the row it holds for this shader carries the same mark.
+    void toggleFavorite()
+    {
+        favorites.toggle(entries[index].name);
+
+        syncFavorite();
+        browser.marksChanged();
+    }
+
+    void syncFavorite()
+    {
+        toolbar.favorite.setOn(favorites.contains(entries[index].name));
     }
 
     void focusShader()
@@ -205,7 +238,7 @@ struct MyApp
                           + std::to_string(entries.size())
                           + (entry.measured ? "   measured" : "   committed")
                           + "      arrows move  ·  space restarts  ·  / filters  ·  "
-                            "C shows the code");
+                            "C shows the code  ·  F favorites");
     }
 
     bool codeWindowOpen() { return codeWindow != nullptr && codeWindow->isOpen(); }
@@ -241,8 +274,11 @@ struct MyApp
     Vector<Entry> entries = corpus();
     OwningPointer<Showing> showing = entries[index].load();
 
+    // Before the browser, which draws the marks and keeps a reference to them.
+    Favorites favorites;
+
     GalleryView view {showing->image()};
-    Browser browser {entries};
+    Browser browser {entries, favorites};
     Toolbar toolbar;
 
     Layout layout {browser, view, toolbar};
