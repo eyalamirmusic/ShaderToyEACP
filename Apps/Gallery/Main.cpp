@@ -26,7 +26,8 @@ using namespace Shadertoy;
 //
 // Favorite marks the one on screen, and the mark outlives the run: two hundred
 // shaders is more than anybody walks twice, and the handful worth coming back
-// to is a list the gallery has to keep rather than one somebody remembers.
+// to is a list the gallery has to keep rather than one somebody remembers. It
+// is also the list the gallery opens on, for the same reason.
 //
 // Being a target is the other half of what it does: a shader that converts but
 // does not compile breaks this build, which is the check no report can make.
@@ -87,6 +88,18 @@ struct Layout final : Graphics::View
     Graphics::View& toolbar;
 };
 
+// Where the gallery opens. The list starts narrowed to the marks, and a shader
+// no row in it points at reads as a list that has lost its place - so the first
+// marked shader is the one on screen, and a corpus with none falls to the front.
+int firstMarked(const Vector<Entry>& entries, const Favorites& favorites)
+{
+    for (auto index = 0; index < entries.size(); ++index)
+        if (favorites.contains(entries[index].name))
+            return index;
+
+    return 0;
+}
+
 // What the list is made of, said once at startup, because the two halves are
 // different claims and the count of the second one is the thing stage 12 was
 // for. A build with no external corpus says so by reporting none.
@@ -102,9 +115,9 @@ void announceCorpus(const Vector<Entry>& entries)
               << " a scan measured.\n"
               << "Arrows to walk them, space to restart, / to search by name.\n"
               << "Show Code, or C, opens the shader beside the C++ it became.\n"
-              << "Favorite, or F, marks one; the star by the count shows only\n"
-              << "those. The list is kept in " << Favorites::file().str()
-              << std::endl;
+              << "Favorite, or F, marks one. The list opens on the marks; the\n"
+              << "star by the count widens it to all of them. They are kept in "
+              << Favorites::file().str() << std::endl;
 }
 
 Graphics::WindowOptions windowOptions()
@@ -155,6 +168,7 @@ struct MyApp
 
         window.setContentView(layout);
         announceCorpus(entries);
+        browser.setShown(index);
         syncFavorite();
         announce();
         focusShader();
@@ -269,13 +283,15 @@ struct MyApp
 
     void syncButtons() { toolbar.code.setOn(codeWindowOpen()); }
 
-    int index = 0;
-
     Vector<Entry> entries = corpus();
-    OwningPointer<Showing> showing = entries[index].load();
 
-    // Before the browser, which draws the marks and keeps a reference to them.
+    // Before the browser, which draws the marks and keeps a reference to them,
+    // and before the index, which is the first shader carrying one.
     Favorites favorites;
+
+    int index = firstMarked(entries, favorites);
+
+    OwningPointer<Showing> showing = entries[index].load();
 
     GalleryView view {showing->image()};
     Browser browser {entries, favorites};

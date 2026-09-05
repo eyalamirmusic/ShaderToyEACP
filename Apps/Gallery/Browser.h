@@ -13,6 +13,10 @@ namespace Gallery
 // narrows it the other way, to the shaders somebody marked - two filters over
 // one list, which is why the count above the rows reports both at once.
 //
+// It opens on the marks. Two hundred shaders is a list nobody opens looking for
+// all of them, and the handful somebody kept is the one they came back for -
+// so the star starts lit, and clicking it is how the rest is asked for.
+//
 // It draws its rows rather than holding a view per entry. There are close to
 // two hundred of them and a filter changes which ones exist on every keystroke,
 // so a view each would mean building and destroying a subtree per character
@@ -85,7 +89,7 @@ private:
 
     // The other filter. Not part of `filter`, because one is text somebody
     // types and the other is a state that survives clearing the text.
-    bool favoritesOnly = false;
+    bool favoritesOnly = true;
 
     eacp::Vector<int> matches;
 
