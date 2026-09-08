@@ -4,7 +4,8 @@ add_executable(Gallery
         Corpus.cpp
         Favorites.cpp
         Main.cpp
-        Toolbar.cpp)
+        Toolbar.cpp
+        WidgetView.cpp)
 
 add_ide_sources(Gallery)
 

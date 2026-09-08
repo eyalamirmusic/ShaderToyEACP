@@ -1,6 +1,7 @@
 #include "CodeWindow.h"
 
 #include <ECodeSyntax/SyntaxHighlighter.h>
+#include <ECodeWidgets/UIText.h>
 
 using namespace eacp;
 using namespace eacp::Graphics;
@@ -10,6 +11,7 @@ namespace Gallery
 namespace
 {
 constexpr auto headerHeight = 26.f;
+constexpr auto labelMargin = 12.f;
 
 std::string joined(std::span<const std::string_view> lines)
 {
@@ -69,50 +71,79 @@ OwningPointer<ecode::Highlighter> highlighter()
 }
 } // namespace
 
-CodePane::CodePane(std::string kindToShow, std::string extensionToShow)
+HeaderLabel::HeaderLabel(std::string kindToShow)
     : kind(std::move(kindToShow))
-    , extension(std::move(extensionToShow))
+{
+}
+
+void HeaderLabel::setLabel(std::string text)
+{
+    if (label == text)
+        return;
+
+    label = std::move(text);
+    repaint();
+}
+
+void HeaderLabel::prepare(Text::GlyphAtlas& atlas, const Rect&)
+{
+    ecode::UIText::prepare(atlas, label);
+    ecode::UIText::prepare(atlas, kind);
+}
+
+void HeaderLabel::paint(ecode::PaintContext& context)
+{
+    const auto area = bounds();
+
+    context.sprites().fillRect(area, Look::panel);
+
+    const auto baseline = ecode::UIText::centredBaseline(context.atlas(), area);
+
+    ecode::UIText::draw(context, label, area.x + labelMargin, baseline, Look::text);
+
+    const auto width = ecode::UIText::width(context.atlas(), kind);
+
+    ecode::UIText::draw(
+        context, kind, area.right() - width - labelMargin, baseline, Look::dimText);
+
+    context.sprites().fillRect(area.fromBottom(1.f), Look::edge);
+}
+
+PaneHeader::PaneHeader(std::string kindToShow)
+    : root(std::move(kindToShow))
+{
+    setRoot(root);
+}
+
+void PaneHeader::setLabel(std::string text)
+{
+    root.setLabel(std::move(text));
+    repaint();
+}
+
+CodePane::CodePane(std::string kindToShow, std::string extensionToShow)
+    : extension(std::move(extensionToShow))
+    , header(std::move(kindToShow))
 {
     editor.setReadOnly(true);
     editor.setHighlighter(highlighter());
 
-    addSubview(editor);
+    addChildren({header, editor});
 }
 
 void CodePane::show(const std::string& shaderName,
                     std::span<const std::string_view> lines)
 {
-    label = shaderName + extension;
+    header.setLabel(shaderName + extension);
     editor.setText(joined(lines));
-
-    repaint();
 }
 
 void CodePane::resized()
 {
     auto bounds = getLocalBounds();
-    bounds.removeFromTop(headerHeight);
 
+    header.setBounds(bounds.removeFromTop(headerHeight));
     editor.setBounds(bounds);
-}
-
-void CodePane::paint(Context& context)
-{
-    const auto header = getLocalBounds().fromTop(headerHeight);
-
-    context.setColor(Look::panel);
-    context.fillRect(header);
-
-    context.setColor(Look::text);
-    context.drawText(label, {12.f, header.h - 8.f}, font);
-
-    const auto width = TextMetrics::measureWidth(kind, font);
-
-    context.setColor(Look::dimText);
-    context.drawText(kind, {header.w - width - 12.f, header.h - 8.f}, font);
-
-    context.setColor(Look::edge);
-    context.fillRect(header.fromBottom(1.f));
 }
 
 CodeWindow::Panes::Panes()
@@ -126,16 +157,11 @@ void CodeWindow::Panes::resized()
 
     // Down the middle, with a line's worth between them: the two texts are the
     // same shader said twice, so neither half has a claim on more room than the
-    // other.
+    // other. The gap is the window's own background, which is why nothing here
+    // draws it.
     glsl.setBounds(bounds.removeFromLeft((bounds.w - 1.f) / 2.f));
     bounds.removeFromLeft(1.f);
     edsl.setBounds(bounds);
-}
-
-void CodeWindow::Panes::paint(Context& context)
-{
-    context.setColor(Look::edge);
-    context.fillRect(getLocalBounds());
 }
 
 CodeWindow::CodeWindow()

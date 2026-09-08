@@ -1,5 +1,8 @@
 #pragma once
 
+#include <ECodeRender/FontSettings.h>
+
+#include <eacp/Core/Core.h>
 #include <eacp/Graphics/Graphics.h>
 
 // The gallery's own chrome, in one place so the sidebar and the strip under it
@@ -27,13 +30,23 @@ constexpr auto sidebarWidth = 214.f;
 constexpr auto filterHeight = 30.f;
 constexpr auto toolbarHeight = 34.f;
 
-inline eacp::Graphics::FontOptions listFont()
+// Everything the chrome draws, at one size. Proportional rather than the
+// editor's monospace face - a list of shader names is prose, not code - and
+// named per platform because no family ships on all three and a name the
+// rasterizer does not know is substituted for silently.
+inline ecode::FontSettings chromeFont()
 {
-    return {"Helvetica", 12.f};
-}
+    constexpr auto family = []
+    {
+        if constexpr (eacp::Platform::isWindows())
+            return "Segoe UI";
 
-inline eacp::Graphics::FontOptions labelFont()
-{
-    return {"Helvetica", 12.f};
+        if constexpr (eacp::Platform::isLinux())
+            return "DejaVu Sans";
+
+        return "Helvetica";
+    }();
+
+    return {family, 12.f};
 }
 } // namespace Gallery::Look
