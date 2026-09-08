@@ -17,7 +17,7 @@ option(SHADERTOY_UNITY_BUILD "Compile ShaderToyEACP libraries as CMake unity bui
 # every target here is configured with (set_default_target_setting,
 # eacp_set_gui_subsystem, add_ide_sources), so the fetch has to happen before
 # the helpers are included rather than alongside the other dependencies.
-find_package(Eacp REQUIRED)
+find_package(eacp REQUIRED)
 
 list(APPEND CMAKE_MODULE_PATH "${eacp_SOURCE_DIR}/CMake")
 include(TargetSetup)
