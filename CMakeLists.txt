@@ -1,26 +1,23 @@
 cmake_minimum_required(VERSION 3.31)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
+find_package(ECode REQUIRED)
+
 project(ShaderToyEACP VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-if (APPLE)
-    enable_language(OBJCXX)
-    set(CMAKE_XCODE_ATTRIBUTE_CLANG_LINK_OBJC_RUNTIME NO)
-endif ()
-
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/CMake")
 
 option(SHADERTOY_UNITY_BUILD "Compile ShaderToyEACP libraries as CMake unity builds" OFF)
 
-# eacp supplies both the GPU module this project targets and the CMake helpers
-# every target here is configured with (set_default_target_setting,
-# eacp_set_gui_subsystem, add_ide_sources), so the fetch has to happen before
-# the helpers are included rather than alongside the other dependencies.
-find_package(eacp REQUIRED)
 
-list(APPEND CMAKE_MODULE_PATH "${eacp_SOURCE_DIR}/CMake")
-include(TargetSetup)
+
+# eacp's Web.cmake sets the exception model for eacp's own directory only, and
+# every object in a web link has to share it - this project's and ECode's too.
+if (EMSCRIPTEN)
+    add_compile_options(-fwasm-exceptions)
+    add_link_options(-fwasm-exceptions)
+endif ()
+
 include(ShadertoyTargets)
 
 # eacp only runs this for itself when it is the top-level project, so a consumer
@@ -35,8 +32,13 @@ set(CMAKE_CXX_STANDARD 20)
 add_subdirectory(Lib)
 
 # The transpiler runs as a build step for the ports below, so it is built
-# whether or not the examples are.
-add_subdirectory(Tools)
+# whether or not the examples are. A cross build - the web one - cannot run what
+# it compiles, so it takes the tools from a native build directory instead.
+if (CMAKE_CROSSCOMPILING)
+    shadertoy_import_host_tools()
+else ()
+    add_subdirectory(Tools)
+endif ()
 
 option(SHADERTOY_ENABLE_EXAMPLES "Enable Examples for ShaderToyEACP" ${PROJECT_IS_TOP_LEVEL})
 
@@ -50,7 +52,13 @@ if (SHADERTOY_ENABLE_EXAMPLES)
     add_subdirectory(Apps)
 endif ()
 
-option(SHADERTOY_ENABLE_TESTS "Enable Tests for ShaderToyEACP" ${PROJECT_IS_TOP_LEVEL})
+set(shadertoy_tests_default ${PROJECT_IS_TOP_LEVEL})
+
+if (CMAKE_CROSSCOMPILING)
+    set(shadertoy_tests_default OFF)
+endif ()
+
+option(SHADERTOY_ENABLE_TESTS "Enable Tests for ShaderToyEACP" ${shadertoy_tests_default})
 
 if (SHADERTOY_ENABLE_TESTS)
     enable_testing()

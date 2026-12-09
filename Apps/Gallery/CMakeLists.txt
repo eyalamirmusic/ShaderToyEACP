@@ -1,11 +1,17 @@
-add_executable(Gallery
+# eacp_add_app rather than add_executable so that the web build gets what
+# eacp's own apps get there: Gallery.html beside Gallery.js, a Gallery-run
+# target, and a card in the web-gallery site. Every shader is compiled in, so
+# that page loads nothing but itself.
+eacp_add_app(Gallery
         Browser.cpp
         CodeWindow.cpp
         Corpus.cpp
         Favorites.cpp
         Main.cpp
         Toolbar.cpp
-        WidgetView.cpp)
+        WidgetView.cpp
+        BUNDLE_ID com.shadertoyeacp.gallery
+        DESCRIPTION "Every Shadertoy this project converts, transpiled to C++ at build time.")
 
 add_ide_sources(Gallery)
 
@@ -101,13 +107,7 @@ endforeach ()
 # app says which half an entry came from.
 shadertoy_add_measured_corpus(Gallery)
 
-set(BUNDLE_ID "com.shadertoyeacp.gallery")
-
-set_target_properties(Gallery PROPERTIES
-        MACOSX_BUNDLE TRUE
-        MACOSX_BUNDLE_BUNDLE_NAME "Gallery"
-        MACOSX_BUNDLE_GUI_IDENTIFIER ${BUNDLE_ID}
-        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${BUNDLE_ID})
+set_target_properties(Gallery PROPERTIES MACOSX_BUNDLE TRUE)
 
 eacp_set_gui_subsystem(Gallery)
 set_default_target_setting(Gallery)

@@ -4,6 +4,45 @@ function(shadertoy_enable_unity_build target)
     endif ()
 endfunction()
 
+# The build steps' tools, for a build that cannot run what it compiles. The web
+# build compiles to wasm, and a shadertoy-transpile compiled that way is not a
+# program the host can run - nor could a wasm shadertoy-scan start the compiler
+# it measures with. So a cross build takes both from a native build directory,
+# built first, under the same target names the build steps already use:
+#
+#   cmake -G Ninja -B build -DSHADERTOY_UNITY_BUILD=OFF
+#   cmake --build build --target shadertoy-transpile shadertoy-scan
+#   emcmake cmake -G Ninja -B build-web -DSHADERTOY_HOST_TOOLS_DIR=$PWD/build
+#
+# The scan then measures the external corpus with the native compiler and
+# flags, which is the same front end the web build compiles the survivors with.
+function(shadertoy_import_host_tools)
+    set(SHADERTOY_HOST_TOOLS_DIR "" CACHE PATH
+            "Native ShaderToyEACP build directory holding the transpiler and the scan")
+
+    if (NOT SHADERTOY_HOST_TOOLS_DIR)
+        message(FATAL_ERROR
+                "A cross build runs the transpiler and the scan on the host: build "
+                "shadertoy-transpile and shadertoy-scan in a native build directory "
+                "and pass it as -DSHADERTOY_HOST_TOOLS_DIR=<dir>.")
+    endif ()
+
+    foreach (tool IN ITEMS Transpile/shadertoy-transpile Scan/shadertoy-scan)
+        get_filename_component(name "${tool}" NAME)
+        set(location "${SHADERTOY_HOST_TOOLS_DIR}/Tools/${tool}${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+
+        if (NOT EXISTS "${location}")
+            message(FATAL_ERROR "No ${name} at ${location}: build it in "
+                    "${SHADERTOY_HOST_TOOLS_DIR} first.")
+        endif ()
+
+        add_executable(${name} IMPORTED GLOBAL)
+        set_target_properties(${name} PROPERTIES
+                IMPORTED_LOCATION "${location}"
+                CROSSCOMPILING_EMULATOR "")
+    endforeach ()
+endfunction()
+
 # Converts a Shadertoy GLSL file into a generated header at build time and puts
 # it on the target's include path, so an app consumes a .glsl the way it would
 # any other source file:
